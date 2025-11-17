@@ -3,8 +3,6 @@ name: CI/CD Pipeline
 on:
   push:
     branches: [ "main" ]
-  pull_request:
-    branches: [ "main" ]
 
 jobs:
   ci-cd:
@@ -26,10 +24,27 @@ jobs:
       - name: Run tests
         run: npm test
 
-      # -------- Build/Package Stage --------
       - name: Build the app
         run: npm run build
 
       # -------- Deployment Stage --------
-      - name: Deploy
-        run: echo "This is the deployment stage"
+      - name: Copy files to server (SCP)
+        uses: appleboy/scp-action@v0.1.7
+        with:
+          host: ${{ secrets.SSH_HOST }}
+          username: ${{ secrets.SSH_USER }}
+          key: ${{ secrets.SSH_KEY }}
+          source: "./"    # files to upload
+          target: "/var/www/myapp"   # path on your server
+
+      - name: Run commands on server (SSH)
+        uses: appleboy/ssh-action@v0.1.7
+        with:
+          host: ${{ secrets.SSH_HOST }}
+          username: ${{ secrets.SSH_USER }}
+          key: ${{ secrets.SSH_KEY }}
+          script: |
+            cd /var/www/myapp
+            npm install --production
+            pm2 restart all || pm2 start npm --name "myapp" -- start
+            sudo systemctl reload nginx
